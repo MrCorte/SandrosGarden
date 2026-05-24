@@ -2,6 +2,22 @@
 
 SandrosGarden is a smart garden project for helping manage a small vegetable garden with safer, simpler irrigation and monitoring.
 
+## Current Status
+
+The project currently has a local software prototype for validating the garden logic before the ESP32 hardware arrives.
+
+Implemented:
+
+- Tested garden-state model.
+- Local dashboard simulator.
+- Crop catalog with numeric moisture thresholds.
+- Crop assignment per irrigation zone.
+- Global automatic mode.
+- Automatic watering priority based on the driest eligible zone.
+- Safety stop when target moisture is reached or max watering time expires.
+- Cooldown after automatic watering.
+- Bench-test wiring guide for the first hardware tests.
+
 ## V1 Goal
 
 The first version focuses on a hybrid setup:
@@ -12,7 +28,7 @@ The first version focuses on a hybrid setup:
 - 1 extra zone prepared for later expansion.
 - Soil moisture monitoring for each active zone.
 - Local web dashboard from a phone on the same Wi-Fi network.
-- Manual watering controls with safety limits.
+- Manual and automatic watering controls with safety limits.
 
 ## Safety Principles
 
