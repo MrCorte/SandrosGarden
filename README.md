@@ -27,3 +27,23 @@ The first version focuses on a hybrid setup:
 The current V1 design is documented here:
 
 - [Smart Garden V1 Design](docs/superpowers/specs/2026-05-24-smart-garden-v1-design.md)
+
+## Local Software Prototype
+
+Run tests:
+
+```bash
+npm test
+```
+
+Run the local dashboard simulator:
+
+```bash
+npm run serve
+```
+
+Then open:
+
+```text
+http://localhost:8080
+```

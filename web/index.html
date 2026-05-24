@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SandrosGarden</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="toolbar" aria-label="Controlli principali">
+        <div>
+          <h1>SandrosGarden</h1>
+          <p id="last-updated">In attesa dati</p>
+        </div>
+        <button id="stop-all" class="danger-button" type="button">Stop</button>
+      </section>
+
+      <section id="zones" class="zone-grid" aria-label="Zone irrigazione"></section>
+    </main>
+
+    <template id="zone-card-template">
+      <article class="zone-card">
+        <header>
+          <h2></h2>
+          <span class="status-pill"></span>
+        </header>
+        <div class="moisture-row">
+          <span>Umidita</span>
+          <strong class="moisture-value"></strong>
+        </div>
+        <progress class="moisture-meter" max="100" value="0"></progress>
+        <button class="water-button" type="button">Bagna</button>
+      </article>
+    </template>
+
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
