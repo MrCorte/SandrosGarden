@@ -13,7 +13,13 @@
           <h1>SandrosGarden</h1>
           <p id="last-updated">In attesa dati</p>
         </div>
-        <button id="stop-all" class="danger-button" type="button">Stop</button>
+        <div class="toolbar-actions">
+          <label class="auto-toggle">
+            <input id="auto-toggle" type="checkbox">
+            <span>Auto</span>
+          </label>
+          <button id="stop-all" class="danger-button" type="button">Stop</button>
+        </div>
       </section>
 
       <section id="zones" class="zone-grid" aria-label="Zone irrigazione"></section>
@@ -25,11 +31,25 @@
           <h2></h2>
           <span class="status-pill"></span>
         </header>
+        <label class="crop-field">
+          <span>Vegetale</span>
+          <select class="crop-select"></select>
+        </label>
         <div class="moisture-row">
           <span>Umidita</span>
           <strong class="moisture-value"></strong>
         </div>
         <progress class="moisture-meter" max="100" value="0"></progress>
+        <dl class="thresholds">
+          <div>
+            <dt>Min</dt>
+            <dd class="min-threshold"></dd>
+          </div>
+          <div>
+            <dt>Target</dt>
+            <dd class="target-threshold"></dd>
+          </div>
+        </dl>
         <button class="water-button" type="button">Bagna</button>
       </article>
     </template>

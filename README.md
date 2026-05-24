@@ -48,6 +48,14 @@ Then open:
 http://localhost:8080
 ```
 
+The simulator includes:
+
+- crop assignment per zone
+- numeric min/target moisture thresholds
+- global Auto ON/OFF
+- automatic watering of the driest eligible zone first
+- Stop control that closes every simulated zone and disables Auto
+
 ## Bench Testing
 
 Before connecting water or 12V valves, follow:

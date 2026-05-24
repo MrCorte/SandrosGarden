@@ -53,6 +53,30 @@ button {
   color: var(--muted);
 }
 
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 14px;
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.auto-toggle input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
 .danger-button,
 .water-button {
   min-height: 44px;
@@ -107,6 +131,27 @@ button {
   color: var(--accent-dark);
 }
 
+.crop-field {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.crop-field span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.crop-select {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+}
+
 .moisture-row {
   display: flex;
   align-items: baseline;
@@ -126,8 +171,33 @@ button {
 .moisture-meter {
   width: 100%;
   height: 18px;
-  margin: 18px 0 28px;
+  margin: 18px 0;
   accent-color: var(--accent);
+}
+
+.thresholds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 20px;
+}
+
+.thresholds div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  background: #fbfcf8;
+}
+
+.thresholds dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.thresholds dd {
+  margin: 4px 0 0;
+  font-size: 1.2rem;
+  font-weight: 800;
 }
 
 .water-button {
@@ -138,4 +208,25 @@ button {
 
 .water-button:hover {
   background: var(--accent-dark);
+}
+
+.water-button:disabled {
+  cursor: default;
+  background: #9aa89b;
+}
+
+@media (max-width: 620px) {
+  .toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .toolbar-actions,
+  .danger-button {
+    width: 100%;
+  }
+
+  .auto-toggle {
+    flex: 1;
+  }
 }
