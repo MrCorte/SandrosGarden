@@ -84,7 +84,7 @@ function render() {
   autoToggle.checked = state.autoEnabled;
   ensureZoneCards();
   state.zones.forEach(updateZoneCard);
-  lastUpdatedElement.textContent = `Ultimo aggiornamento: ${new Date(state.updatedAt).toLocaleTimeString("it-IT")}`;
+  lastUpdatedElement.textContent = `Ultimo aggiornamento: ${new Date(state.updatedAt ?? Date.now()).toLocaleTimeString("it-IT")}`;
 }
 
 function ensureZoneCards() {
@@ -104,6 +104,7 @@ function createZoneCard(zone) {
   const card = fragment.querySelector(".zone-card");
   const title = card.querySelector("h2");
   const cropSelect = card.querySelector(".crop-select");
+  const calibrationForm = card.querySelector(".calibration-form");
   const waterButton = card.querySelector(".water-button");
 
   title.textContent = zone.name;
@@ -114,6 +115,23 @@ function createZoneCard(zone) {
         state = await getHardwareClient().assignCrop(zone.id, cropSelect.value);
       } else {
         state = assignCropToZone(state, zone.id, cropSelect.value);
+      }
+    });
+    render();
+  });
+  calibrationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const dryInput = card.querySelector(".dry-reading");
+    const wetInput = card.querySelector(".wet-reading");
+
+    await runCommand(async () => {
+      if (dataSource === "hardware") {
+        state = await getHardwareClient().calibrateZone(zone.id, {
+          dry: Number(dryInput.value),
+          wet: Number(wetInput.value)
+        });
+      } else {
+        state = setZoneCalibration(state, zone.id, Number(dryInput.value), Number(wetInput.value));
       }
     });
     render();
@@ -141,6 +159,9 @@ function updateZoneCard(zone) {
   const moistureMeter = card.querySelector(".moisture-meter");
   const minThreshold = card.querySelector(".min-threshold");
   const targetThreshold = card.querySelector(".target-threshold");
+  const rawReading = card.querySelector(".raw-reading");
+  const dryReading = card.querySelector(".dry-reading");
+  const wetReading = card.querySelector(".wet-reading");
   const waterButton = card.querySelector(".water-button");
   const crop = zone.cropId ? findCrop(zone.cropId) : null;
 
@@ -151,6 +172,13 @@ function updateZoneCard(zone) {
   moistureMeter.value = zone.moisture ?? 0;
   minThreshold.textContent = crop ? `${crop.minMoisture}%` : "--";
   targetThreshold.textContent = crop ? `${crop.targetMoisture}%` : "--";
+  rawReading.textContent = zone.rawReading ?? "--";
+  if (document.activeElement !== dryReading) {
+    dryReading.value = zone.dryReading ?? 3200;
+  }
+  if (document.activeElement !== wetReading) {
+    wetReading.value = zone.wetReading ?? 1200;
+  }
   waterButton.disabled = zone.status === "on";
   waterButton.textContent = zone.status === "on" ? "In corso" : "Bagna";
 }
@@ -168,7 +196,8 @@ function seedDemoState(nextState) {
 
   return nextState.zones.reduce((currentState, zone, index) => {
     const withCrop = assignCropToZone(currentState, zone.id, cropIds[index]);
-    return setMoisture(withCrop, zone.id, moistureValues[index]);
+    const withMoisture = setMoisture(withCrop, zone.id, moistureValues[index]);
+    return setZoneCalibration(withMoisture, zone.id, 3200, 1200, 2600 - index * 350);
   }, nextState);
 }
 
@@ -178,6 +207,23 @@ function simulateMoistureDrift(nextState) {
     const delta = zone.status === "on" ? 2 : -1;
     return setMoisture(currentState, zone.id, current + delta);
   }, nextState);
+}
+
+function setZoneCalibration(nextState, zoneId, dryReading, wetReading, rawReading = null) {
+  return {
+    ...nextState,
+    updatedAt: Date.now(),
+    zones: nextState.zones.map((zone) =>
+      zone.id === zoneId
+        ? {
+            ...zone,
+            dryReading,
+            wetReading,
+            rawReading: rawReading ?? zone.rawReading
+          }
+        : zone
+    )
+  };
 }
 
 function getHardwareClient() {

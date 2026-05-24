@@ -71,6 +71,8 @@ The simulator includes:
 - global Auto ON/OFF
 - automatic watering of the driest eligible zone first
 - Stop control that closes every simulated zone and disables Auto
+- ESP32 connection mode for testing the real controller over local Wi-Fi
+- raw sensor display and dry/wet calibration fields
 
 ## ESP32 Firmware Prep
 

@@ -221,7 +221,7 @@ button {
 
 .thresholds {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 0 0 20px;
 }
@@ -242,6 +242,42 @@ button {
   margin: 4px 0 0;
   font-size: 1.2rem;
   font-weight: 800;
+}
+
+.calibration-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.calibration-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.calibration-form span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.calibration-form input {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+  font: inherit;
+}
+
+.calibrate-button {
+  align-self: end;
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #26382d;
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .water-button {
@@ -275,6 +311,11 @@ button {
   }
 
   .hardware-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .calibration-form,
+  .thresholds {
     grid-template-columns: 1fr;
   }
 }
