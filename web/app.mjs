@@ -1,4 +1,5 @@
 import { CROP_CATALOG, findCrop } from "./cropCatalog.mjs";
+import { createEsp32ApiClient } from "./esp32ApiClient.mjs";
 import {
   assignCropToZone,
   createGardenState,
@@ -12,35 +13,72 @@ const zonesElement = document.querySelector("#zones");
 const lastUpdatedElement = document.querySelector("#last-updated");
 const stopAllButton = document.querySelector("#stop-all");
 const autoToggle = document.querySelector("#auto-toggle");
+const dataSourceSelect = document.querySelector("#data-source");
+const hardwarePanel = document.querySelector("#hardware-panel");
+const hardwareUrlInput = document.querySelector("#hardware-url");
+const connectionStatusElement = document.querySelector("#connection-status");
 const template = document.querySelector("#zone-card-template");
 const zoneElements = new Map();
 
 let state = seedDemoState(createGardenState({ autoEnabled: false, maxWateringSeconds: 600 }));
+let dataSource = "simulator";
 
-stopAllButton.addEventListener("click", () => {
-  state = {
-    ...stopAllZones(state),
-    autoEnabled: false
-  };
-  autoToggle.checked = false;
+stopAllButton.addEventListener("click", async () => {
+  await runCommand(async () => {
+    if (dataSource === "hardware") {
+      state = await getHardwareClient().stopAll();
+    } else {
+      state = {
+        ...stopAllZones(state),
+        autoEnabled: false
+      };
+    }
+    autoToggle.checked = false;
+  });
   render();
 });
 
-autoToggle.addEventListener("change", () => {
-  state = {
-    ...state,
-    autoEnabled: autoToggle.checked,
-    updatedAt: Date.now()
-  };
+autoToggle.addEventListener("change", async () => {
+  await runCommand(async () => {
+    if (dataSource === "hardware") {
+      state = await getHardwareClient().setAutoEnabled(autoToggle.checked);
+    } else {
+      state = {
+        ...state,
+        autoEnabled: autoToggle.checked,
+        updatedAt: Date.now()
+      };
+    }
+  });
   render();
 });
 
-setInterval(() => {
-  state = runAutomationCycle(simulateMoistureDrift(state));
-  render();
+dataSourceSelect.addEventListener("change", async () => {
+  dataSource = dataSourceSelect.value;
+  hardwarePanel.hidden = dataSource !== "hardware";
+  await refreshState();
+});
+
+hardwareUrlInput.addEventListener("change", async () => {
+  await refreshState();
+});
+
+setInterval(async () => {
+  await refreshState();
 }, 1000);
 
 render();
+
+async function refreshState() {
+  await runCommand(async () => {
+    if (dataSource === "hardware") {
+      state = await getHardwareClient().getState();
+    } else {
+      state = runAutomationCycle(simulateMoistureDrift(state));
+    }
+  });
+  render();
+}
 
 function render() {
   autoToggle.checked = state.autoEnabled;
@@ -70,12 +108,24 @@ function createZoneCard(zone) {
 
   title.textContent = zone.name;
   cropSelect.replaceChildren(...CROP_CATALOG.map(renderCropOption));
-  cropSelect.addEventListener("change", () => {
-    state = assignCropToZone(state, zone.id, cropSelect.value);
+  cropSelect.addEventListener("change", async () => {
+    await runCommand(async () => {
+      if (dataSource === "hardware") {
+        state = await getHardwareClient().assignCrop(zone.id, cropSelect.value);
+      } else {
+        state = assignCropToZone(state, zone.id, cropSelect.value);
+      }
+    });
     render();
   });
-  waterButton.addEventListener("click", () => {
-    state = startWatering(state, zone.id);
+  waterButton.addEventListener("click", async () => {
+    await runCommand(async () => {
+      if (dataSource === "hardware") {
+        state = await getHardwareClient().startZone(zone.id);
+      } else {
+        state = startWatering(state, zone.id);
+      }
+    });
     render();
   });
 
@@ -128,4 +178,17 @@ function simulateMoistureDrift(nextState) {
     const delta = zone.status === "on" ? 2 : -1;
     return setMoisture(currentState, zone.id, current + delta);
   }, nextState);
+}
+
+function getHardwareClient() {
+  return createEsp32ApiClient(hardwareUrlInput.value);
+}
+
+async function runCommand(command) {
+  try {
+    await command();
+    connectionStatusElement.textContent = dataSource === "hardware" ? "Connesso" : "Simulatore locale";
+  } catch (error) {
+    connectionStatusElement.textContent = error.message;
+  }
 }

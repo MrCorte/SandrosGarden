@@ -59,7 +59,8 @@ button {
   gap: 12px;
 }
 
-.auto-toggle {
+.auto-toggle,
+.mode-field {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -71,10 +72,53 @@ button {
   font-weight: 700;
 }
 
+.mode-field select {
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--ink);
+  font: inherit;
+}
+
 .auto-toggle input {
   width: 18px;
   height: 18px;
   accent-color: var(--accent);
+}
+
+.hardware-panel {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) auto;
+  align-items: end;
+  gap: 16px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--surface);
+}
+
+.hardware-panel label {
+  display: grid;
+  gap: 8px;
+}
+
+.hardware-panel span,
+.hardware-panel p {
+  color: var(--muted);
+}
+
+.hardware-panel input {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 10px;
+  font: inherit;
+}
+
+.hardware-panel p {
+  margin: 0;
 }
 
 .danger-button,
@@ -228,5 +272,9 @@ button {
 
   .auto-toggle {
     flex: 1;
+  }
+
+  .hardware-panel {
+    grid-template-columns: 1fr;
   }
 }

@@ -14,12 +14,27 @@
           <p id="last-updated">In attesa dati</p>
         </div>
         <div class="toolbar-actions">
+          <label class="mode-field">
+            <span>Fonte</span>
+            <select id="data-source">
+              <option value="simulator">Simulatore</option>
+              <option value="hardware">ESP32</option>
+            </select>
+          </label>
           <label class="auto-toggle">
             <input id="auto-toggle" type="checkbox">
             <span>Auto</span>
           </label>
           <button id="stop-all" class="danger-button" type="button">Stop</button>
         </div>
+      </section>
+
+      <section id="hardware-panel" class="hardware-panel" hidden>
+        <label>
+          <span>URL ESP32</span>
+          <input id="hardware-url" type="url" value="http://192.168.1.50" inputmode="url">
+        </label>
+        <p id="connection-status">Non connesso</p>
       </section>
 
       <section id="zones" class="zone-grid" aria-label="Zone irrigazione"></section>
