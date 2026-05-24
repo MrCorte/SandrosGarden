@@ -1,0 +1,29 @@
+# SandrosGarden
+
+SandrosGarden is a smart garden project for helping manage a small vegetable garden with safer, simpler irrigation and monitoring.
+
+## V1 Goal
+
+The first version focuses on a hybrid setup:
+
+- ESP32 as the smart controller.
+- Serious irrigation components for valves, tubing, fittings, filter, and drip lines.
+- 2 active irrigation zones.
+- 1 extra zone prepared for later expansion.
+- Soil moisture monitoring for each active zone.
+- Local web dashboard from a phone on the same Wi-Fi network.
+- Manual watering controls with safety limits.
+
+## Safety Principles
+
+- Use 12V DC normally closed valves.
+- Keep all valves off at startup.
+- Allow only one zone active at a time.
+- Add a maximum watering timer for each zone.
+- Use an IP65/IP67 enclosure, cable glands, and a fuse on the 12V line.
+
+## Design Spec
+
+The current V1 design is documented here:
+
+- [Smart Garden V1 Design](docs/superpowers/specs/2026-05-24-smart-garden-v1-design.md)
