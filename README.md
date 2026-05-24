@@ -47,3 +47,9 @@ Then open:
 ```text
 http://localhost:8080
 ```
+
+## Bench Testing
+
+Before connecting water or 12V valves, follow:
+
+- [Bench-Test Wiring Guide](docs/hardware/bench-test-wiring.md)
