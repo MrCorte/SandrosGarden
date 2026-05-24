@@ -72,6 +72,18 @@ The simulator includes:
 - automatic watering of the driest eligible zone first
 - Stop control that closes every simulated zone and disables Auto
 
+## ESP32 Firmware Prep
+
+Firmware scaffold:
+
+- [ESP32 firmware](firmware/esp32-sandrosgarden/esp32-sandrosgarden.ino)
+- [Example Wi-Fi config](firmware/esp32-sandrosgarden/config.example.h)
+
+Hardware and API docs:
+
+- [ESP32-S3 Firmware Setup](docs/hardware/esp32-s3-firmware-setup.md)
+- [Local ESP32 API](docs/api/local-esp32-api.md)
+
 ## Bench Testing
 
 Before connecting water or 12V valves, follow:
