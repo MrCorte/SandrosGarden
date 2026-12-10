@@ -90,6 +90,7 @@ Preferences preferences;
 bool autoEnabled = false;
 bool fallbackApActive = false;
 unsigned long lastWifiRetryAt = 0;
+unsigned long wifiLostAt = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -187,7 +188,23 @@ void stopFallbackAp() {
 }
 
 void maintainWifi() {
-  if (!fallbackApActive || !hasWifiCredentials()) {
+  if (!hasWifiCredentials()) {
+    return;
+  }
+
+  if (!fallbackApActive) {
+    // Wi-Fi di casa caduto dopo l'avvio: si aspetta il riaggancio automatico,
+    // poi si accende la rete di riserva per non restare senza dashboard.
+    if (WiFi.status() == WL_CONNECTED) {
+      wifiLostAt = 0;
+    } else if (wifiLostAt == 0) {
+      wifiLostAt = millis();
+      Serial.println("Home Wi-Fi lost, waiting for it to come back...");
+    } else if (millis() - wifiLostAt >= WIFI_CONNECT_TIMEOUT_MS) {
+      wifiLostAt = 0;
+      Serial.println("Home Wi-Fi still down, starting fallback access point.");
+      startFallbackAp();
+    }
     return;
   }
 

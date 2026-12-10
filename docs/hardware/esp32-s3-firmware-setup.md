@@ -34,7 +34,7 @@ npm run build:firmware
 
 ## Fallback Wi-Fi (Access Point)
 
-If the home Wi-Fi is not set or not reachable within 20 seconds, the ESP32 creates its own Wi-Fi, with the name and password set in `config.h` (`AP_SSID`, `AP_PASSWORD`, at least 8 characters). The dashboard is then at `http://192.168.4.1` (most phones open it automatically as a login page).
+If the home Wi-Fi is not set, not reachable within 20 seconds at startup, or drops for more than 20 seconds later on, the ESP32 creates its own Wi-Fi, with the name and password set in `config.h` (`AP_SSID`, `AP_PASSWORD`, at least 8 characters). The dashboard is then at `http://192.168.4.1` (most phones open it automatically as a login page).
 
 While the fallback network is active the ESP32 retries the home Wi-Fi every 2 minutes, only when no phone is connected to the fallback network, and switches back as soon as the router answers (for example after a power cut when the router boots slower than the ESP32). Watering and automation keep running in both modes.
 
