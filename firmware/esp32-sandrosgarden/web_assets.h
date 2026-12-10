@@ -278,6 +278,11 @@ button {
   color: var(--accent-dark);
 }
 
+.status-pill.is-fault {
+  background: #fde2e1;
+  color: #9b1c1c;
+}
+
 .crop-field {
   display: grid;
   gap: 8px;
@@ -616,10 +621,12 @@ function updateZoneCard(zone) {
   const waterButton = card.querySelector(".water-button");
   const crop = zone.cropId ? findCrop(zone.cropId) : null;
 
-  status.textContent = zone.status === "on" ? "Accesa" : "Spenta";
-  status.classList.toggle("is-on", zone.status === "on");
+  const sensorFault = zone.sensorFault === true;
+  status.textContent = sensorFault ? "Sensore da controllare" : zone.status === "on" ? "Accesa" : "Spenta";
+  status.classList.toggle("is-on", zone.status === "on" && !sensorFault);
+  status.classList.toggle("is-fault", sensorFault);
   cropSelect.value = zone.cropId ?? CROP_CATALOG[0].id;
-  moistureValue.textContent = zone.moisture === null ? "--" : `${zone.moisture}%`;
+  moistureValue.textContent = sensorFault || zone.moisture === null ? "--" : `${zone.moisture}%`;
   moistureMeter.value = zone.moisture ?? 0;
   minThreshold.textContent = crop ? `${crop.minMoisture}%` : "--";
   targetThreshold.textContent = crop ? `${crop.targetMoisture}%` : "--";
@@ -630,8 +637,8 @@ function updateZoneCard(zone) {
   if (document.activeElement !== wetReading) {
     wetReading.value = zone.wetReading ?? 1200;
   }
-  waterButton.disabled = zone.status === "on";
-  waterButton.textContent = zone.status === "on" ? "In corso" : "Bagna";
+  waterButton.disabled = zone.status === "on" || sensorFault;
+  waterButton.textContent = sensorFault ? "Sensore guasto" : zone.status === "on" ? "In corso" : "Bagna";
 }
 
 function renderCropOption(crop) {
