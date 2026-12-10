@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "build:firmware": "node scripts/buildFirmwareAssets.mjs",
     "serve": "python3 -m http.server 8080 --directory web"
   }
 }

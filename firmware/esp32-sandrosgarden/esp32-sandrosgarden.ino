@@ -1,13 +1,26 @@
+#include <DNSServer.h>
+#include <ESPmDNS.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
 
+#include "web_assets.h"
+
+// Tutte le credenziali (Wi-Fi di casa e rete di riserva) stanno solo in config.h,
+// che git ignora: nel codice pubblicato non c'e' nessun nome o password.
 #if __has_include("config.h")
 #include "config.h"
 #else
-const char *WIFI_SSID = "";
-const char *WIFI_PASSWORD = "";
+#error "Copia config.example.h in config.h e inserisci le credenziali Wi-Fi."
 #endif
+
+#ifndef SG_HOSTNAME
+#define SG_HOSTNAME "sandrosgarden"
+#endif
+
+const unsigned long WIFI_CONNECT_TIMEOUT_MS = 20000UL;
+const unsigned long WIFI_RETRY_INTERVAL_MS = 120000UL;
+const byte DNS_PORT = 53;
 
 struct CropProfile {
   const char *id;
@@ -71,8 +84,11 @@ Zone zones[ZONE_COUNT] = {
 };
 
 WebServer server(80);
+DNSServer dnsServer;
 Preferences preferences;
 bool autoEnabled = false;
+bool fallbackApActive = false;
+unsigned long lastWifiRetryAt = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -86,7 +102,11 @@ void setup() {
 }
 
 void loop() {
+  if (fallbackApActive) {
+    dnsServer.processNextRequest();
+  }
   server.handleClient();
+  maintainWifi();
   readAllSensors();
   runAutomation();
 }
@@ -98,29 +118,105 @@ void configurePins() {
   }
 }
 
+bool hasWifiCredentials() {
+  return String(WIFI_SSID).length() > 0;
+}
+
 void connectWifi() {
-  if (String(WIFI_SSID).length() == 0) {
-    Serial.println("Wi-Fi credentials missing. Copy config.example.h to config.h.");
+  WiFi.setHostname(SG_HOSTNAME);
+
+  if (!hasWifiCredentials()) {
+    Serial.println("WIFI_SSID is empty in config.h.");
+    startFallbackAp();
     return;
   }
 
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-  while (WiFi.status() != WL_CONNECTED) {
+  unsigned long startedAt = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < WIFI_CONNECT_TIMEOUT_MS) {
     delay(500);
     Serial.print(".");
   }
-
   Serial.println("");
+
+  if (WiFi.status() == WL_CONNECTED) {
+    onWifiConnected();
+  } else {
+    Serial.println("Wi-Fi not reachable, starting fallback access point.");
+    startFallbackAp();
+  }
+}
+
+void onWifiConnected() {
   Serial.print("SandrosGarden ready at http://");
   Serial.println(WiFi.localIP());
+
+  MDNS.end();
+  if (MDNS.begin(SG_HOSTNAME)) {
+    MDNS.addService("http", "tcp", 80);
+    Serial.println("Also reachable at http://" SG_HOSTNAME ".local");
+  }
+}
+
+void startFallbackAp() {
+  if (String(AP_SSID).length() == 0 || String(AP_PASSWORD).length() < 8) {
+    Serial.println("Fallback Wi-Fi not started: set AP_SSID and AP_PASSWORD (8+ chars) in config.h.");
+    return;
+  }
+
+  // AP+STA: la rete di riserva resta attiva mentre si riprova il Wi-Fi di casa.
+  WiFi.mode(hasWifiCredentials() ? WIFI_AP_STA : WIFI_AP);
+  WiFi.softAP(AP_SSID, AP_PASSWORD);
+  dnsServer.start(DNS_PORT, "*", WiFi.softAPIP());
+  fallbackApActive = true;
+  lastWifiRetryAt = millis();
+
+  Serial.print("Fallback Wi-Fi active. Open http://");
+  Serial.println(WiFi.softAPIP());
+}
+
+void stopFallbackAp() {
+  dnsServer.stop();
+  WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  fallbackApActive = false;
+  Serial.println("Home Wi-Fi is back, fallback access point stopped.");
+}
+
+void maintainWifi() {
+  if (!fallbackApActive || !hasWifiCredentials()) {
+    return;
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    // Il router e' tornato (es. dopo un blackout): si torna alla rete di casa.
+    stopFallbackAp();
+    onWifiConnected();
+    return;
+  }
+
+  // Riprova solo se nessuno sta usando la rete di riserva, perche' la ricerca
+  // del router puo' interrompere per qualche secondo il collegamento al telefono.
+  unsigned long now = millis();
+  if (now - lastWifiRetryAt >= WIFI_RETRY_INTERVAL_MS && WiFi.softAPgetStationNum() == 0) {
+    lastWifiRetryAt = now;
+    Serial.println("Retrying home Wi-Fi...");
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  }
 }
 
 void configureRoutes() {
-  server.on("/", HTTP_GET, []() {
-    server.send(200, "text/plain", "SandrosGarden ESP32 API");
-  });
+  for (uint8_t i = 0; i < WEB_ASSET_COUNT; i++) {
+    const WebAsset *asset = &WEB_ASSETS[i];
+    server.on(asset->path, HTTP_GET, [asset]() {
+      server.sendHeader("Cache-Control", "no-cache");
+      server.send_P(200, asset->contentType, asset->body);
+    });
+  }
+  server.on("/index.html", HTTP_GET, redirectToDashboard);
+  server.onNotFound(handleNotFound);
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/api/stop", HTTP_ANY, []() {
     stopAllZones();
@@ -132,6 +228,22 @@ void configureRoutes() {
   server.on("/api/zone/start", HTTP_ANY, handleManualWater);
   server.on("/api/zone/crop", HTTP_ANY, handleCropAssignment);
   server.on("/api/zone/calibration", HTTP_ANY, handleCalibration);
+}
+
+void redirectToDashboard() {
+  server.sendHeader("Location", String("http://") + server.client().localIP().toString() + "/");
+  server.send(302, "text/plain", "");
+}
+
+void handleNotFound() {
+  if (server.uri().startsWith("/api/")) {
+    server.send(404, "application/json", "{\"error\":\"not found\"}");
+    return;
+  }
+
+  // Con la rete di riserva i telefoni aprono pagine di prova (captive portal):
+  // le rimandiamo alla dashboard.
+  redirectToDashboard();
 }
 
 void handleState() {

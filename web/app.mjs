@@ -68,6 +68,31 @@ setInterval(async () => {
 }, 1000);
 
 render();
+detectEmbeddedHardware();
+
+// Quando la pagina e' servita direttamente dall'ESP32, /api/state risponde sulla
+// stessa origine: in quel caso passiamo subito alla modalita' ESP32.
+async function detectEmbeddedHardware() {
+  if (!/^https?:$/.test(window.location.protocol)) {
+    return;
+  }
+
+  try {
+    const embeddedState = await createEsp32ApiClient(window.location.origin).getState();
+    if (!Array.isArray(embeddedState?.zones)) {
+      return;
+    }
+    hardwareUrlInput.value = window.location.origin;
+    dataSourceSelect.value = "hardware";
+    dataSource = "hardware";
+    hardwarePanel.hidden = false;
+    state = embeddedState;
+    connectionStatusElement.textContent = "Connesso";
+    render();
+  } catch {
+    // Nessun ESP32 sulla stessa origine: resta il simulatore.
+  }
+}
 
 async function refreshState() {
   await runCommand(async () => {
@@ -84,7 +109,7 @@ function render() {
   autoToggle.checked = state.autoEnabled;
   ensureZoneCards();
   state.zones.forEach(updateZoneCard);
-  lastUpdatedElement.textContent = `Ultimo aggiornamento: ${new Date(state.updatedAt).toLocaleTimeString("it-IT")}`;
+  lastUpdatedElement.textContent = `Ultimo aggiornamento: ${new Date(state.updatedAt ?? Date.now()).toLocaleTimeString("it-IT")}`;
 }
 
 function ensureZoneCards() {

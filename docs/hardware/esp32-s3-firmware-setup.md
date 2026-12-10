@@ -15,12 +15,28 @@ firmware/esp32-sandrosgarden/esp32-sandrosgarden.ino
 3. Select an ESP32-S3 board matching the board you bought.
 4. Open `firmware/esp32-sandrosgarden/esp32-sandrosgarden.ino`.
 5. Copy `config.example.h` to `config.h`.
-6. Fill in Wi-Fi credentials in `config.h`.
+6. Fill in the home Wi-Fi credentials and choose a name and password for the fallback Wi-Fi in `config.h`. The sketch does not compile without `config.h`.
 7. Upload the sketch.
 8. Open Serial Monitor at `115200`.
-9. Read the printed local URL.
+9. Read the printed local URL and open it from a phone: the dashboard is served by the ESP32 itself and switches to ESP32 mode automatically. With mDNS it is also at `http://sandrosgarden.local` (works on iPhone and most computers; some Android phones need the IP).
 
-`config.h` is ignored by git so Wi-Fi credentials are not committed.
+`config.h` is ignored by git so no Wi-Fi name or password is ever committed. Keep the credentials only there.
+
+## Dashboard Served by the ESP32
+
+The files in `web/` are embedded in the firmware through the generated header `web_assets.h`. After any change in `web/`, regenerate it before uploading:
+
+```bash
+npm run build:firmware
+```
+
+`npm test` fails if `web_assets.h` is out of date.
+
+## Fallback Wi-Fi (Access Point)
+
+If the home Wi-Fi is not set or not reachable within 20 seconds, the ESP32 creates its own Wi-Fi, with the name and password set in `config.h` (`AP_SSID`, `AP_PASSWORD`, at least 8 characters). The dashboard is then at `http://192.168.4.1` (most phones open it automatically as a login page).
+
+While the fallback network is active the ESP32 retries the home Wi-Fi every 2 minutes, only when no phone is connected to the fallback network, and switches back as soon as the router answers (for example after a power cut when the router boots slower than the ESP32). Watering and automation keep running in both modes.
 
 ## Default Bench Pin Map
 
@@ -69,7 +85,5 @@ The default firmware values are only starting assumptions.
 
 ## Next Firmware Improvements
 
-- Serve the dashboard HTML directly from ESP32.
 - Add raw sensor values to `/api/state` during calibration.
-- Add AP fallback mode when Wi-Fi credentials are missing.
 - Add stronger JSON parsing if commands become more complex.

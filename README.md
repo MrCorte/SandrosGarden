@@ -79,6 +79,8 @@ Firmware scaffold:
 - [ESP32 firmware](firmware/esp32-sandrosgarden/esp32-sandrosgarden.ino)
 - [Example Wi-Fi config](firmware/esp32-sandrosgarden/config.example.h)
 
+The ESP32 serves the dashboard itself at its IP address (or `http://sandrosgarden.local`). If the home Wi-Fi is not reachable it creates its own fallback network (name and password set only in the local `config.h`) with the dashboard at `http://192.168.4.1`. After changing files in `web/`, run `npm run build:firmware` to refresh the embedded copy.
+
 Hardware and API docs:
 
 - [ESP32-S3 Firmware Setup](docs/hardware/esp32-s3-firmware-setup.md)
