@@ -76,7 +76,22 @@ static const char WEB_ASSET_0[] PROGMEM = R"SG_ASSET(<!doctype html>
             <dt>Target</dt>
             <dd class="target-threshold"></dd>
           </div>
+          <div>
+            <dt>Raw</dt>
+            <dd class="raw-reading"></dd>
+          </div>
         </dl>
+        <form class="calibration-form">
+          <label>
+            <span>Dry</span>
+            <input class="dry-reading" type="number" min="0" max="4095" step="1">
+          </label>
+          <label>
+            <span>Wet</span>
+            <input class="wet-reading" type="number" min="0" max="4095" step="1">
+          </label>
+          <button class="calibrate-button" type="submit">Calibra</button>
+        </form>
         <button class="water-button" type="button">Bagna</button>
       </article>
     </template>
@@ -309,7 +324,7 @@ button {
 
 .thresholds {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
   margin: 0 0 20px;
 }
@@ -330,6 +345,42 @@ button {
   margin: 4px 0 0;
   font-size: 1.2rem;
   font-weight: 800;
+}
+
+.calibration-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.calibration-form label {
+  display: grid;
+  gap: 6px;
+}
+
+.calibration-form span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.calibration-form input {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0 8px;
+  font: inherit;
+}
+
+.calibrate-button {
+  align-self: end;
+  min-height: 38px;
+  border-radius: 8px;
+  padding: 0 12px;
+  background: #26382d;
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .water-button {
@@ -363,6 +414,11 @@ button {
   }
 
   .hardware-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .calibration-form,
+  .thresholds {
     grid-template-columns: 1fr;
   }
 }
@@ -499,6 +555,7 @@ function createZoneCard(zone) {
   const card = fragment.querySelector(".zone-card");
   const title = card.querySelector("h2");
   const cropSelect = card.querySelector(".crop-select");
+  const calibrationForm = card.querySelector(".calibration-form");
   const waterButton = card.querySelector(".water-button");
 
   title.textContent = zone.name;
@@ -509,6 +566,23 @@ function createZoneCard(zone) {
         state = await getHardwareClient().assignCrop(zone.id, cropSelect.value);
       } else {
         state = assignCropToZone(state, zone.id, cropSelect.value);
+      }
+    });
+    render();
+  });
+  calibrationForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const dryInput = card.querySelector(".dry-reading");
+    const wetInput = card.querySelector(".wet-reading");
+
+    await runCommand(async () => {
+      if (dataSource === "hardware") {
+        state = await getHardwareClient().calibrateZone(zone.id, {
+          dry: Number(dryInput.value),
+          wet: Number(wetInput.value)
+        });
+      } else {
+        state = setZoneCalibration(state, zone.id, Number(dryInput.value), Number(wetInput.value));
       }
     });
     render();
@@ -536,6 +610,9 @@ function updateZoneCard(zone) {
   const moistureMeter = card.querySelector(".moisture-meter");
   const minThreshold = card.querySelector(".min-threshold");
   const targetThreshold = card.querySelector(".target-threshold");
+  const rawReading = card.querySelector(".raw-reading");
+  const dryReading = card.querySelector(".dry-reading");
+  const wetReading = card.querySelector(".wet-reading");
   const waterButton = card.querySelector(".water-button");
   const crop = zone.cropId ? findCrop(zone.cropId) : null;
 
@@ -546,6 +623,13 @@ function updateZoneCard(zone) {
   moistureMeter.value = zone.moisture ?? 0;
   minThreshold.textContent = crop ? `${crop.minMoisture}%` : "--";
   targetThreshold.textContent = crop ? `${crop.targetMoisture}%` : "--";
+  rawReading.textContent = zone.rawReading ?? "--";
+  if (document.activeElement !== dryReading) {
+    dryReading.value = zone.dryReading ?? 3200;
+  }
+  if (document.activeElement !== wetReading) {
+    wetReading.value = zone.wetReading ?? 1200;
+  }
   waterButton.disabled = zone.status === "on";
   waterButton.textContent = zone.status === "on" ? "In corso" : "Bagna";
 }
@@ -563,7 +647,8 @@ function seedDemoState(nextState) {
 
   return nextState.zones.reduce((currentState, zone, index) => {
     const withCrop = assignCropToZone(currentState, zone.id, cropIds[index]);
-    return setMoisture(withCrop, zone.id, moistureValues[index]);
+    const withMoisture = setMoisture(withCrop, zone.id, moistureValues[index]);
+    return setZoneCalibration(withMoisture, zone.id, 3200, 1200, 2600 - index * 350);
   }, nextState);
 }
 
@@ -573,6 +658,23 @@ function simulateMoistureDrift(nextState) {
     const delta = zone.status === "on" ? 2 : -1;
     return setMoisture(currentState, zone.id, current + delta);
   }, nextState);
+}
+
+function setZoneCalibration(nextState, zoneId, dryReading, wetReading, rawReading = null) {
+  return {
+    ...nextState,
+    updatedAt: Date.now(),
+    zones: nextState.zones.map((zone) =>
+      zone.id === zoneId
+        ? {
+            ...zone,
+            dryReading,
+            wetReading,
+            rawReading: rawReading ?? zone.rawReading
+          }
+        : zone
+    )
+  };
 }
 
 function getHardwareClient() {

@@ -21,6 +21,9 @@ Example response:
       "name": "Zona 1",
       "status": "off",
       "moisture": 42,
+      "rawReading": 2100,
+      "dryReading": 3200,
+      "wetReading": 1200,
       "cropId": "tomato",
       "minMoisture": 35,
       "targetMoisture": 55
@@ -58,6 +61,8 @@ Stores sensor calibration values for a zone.
 
 Use dry and wet raw readings measured from the real sensor once the hardware arrives.
 
+The firmware maps `dry` to `0%` and `wet` to `100%`, then clamps values outside that range.
+
 ## Safety Behavior
 
 - All relays are set OFF during startup.
@@ -66,3 +71,10 @@ Use dry and wet raw readings measured from the real sensor once the hardware arr
 - Active watering stops when target moisture is reached.
 - Active watering also stops when max watering time expires.
 - `/api/stop` always closes all zones and disables Auto.
+
+## Calibration Fields
+
+- `rawReading`: current analog reading from the ESP32 ADC.
+- `dryReading`: raw reading saved for dry soil or air.
+- `wetReading`: raw reading saved for wet soil.
+- `moisture`: calibrated percentage derived from raw/dry/wet.

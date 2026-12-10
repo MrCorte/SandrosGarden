@@ -60,30 +60,42 @@ Rules:
 
 1. Upload firmware with no sensors or relays connected.
 2. Confirm Serial Monitor prints an IP address.
-3. Open `/api/state` in the browser.
-4. Connect one sensor to zone 1.
-5. Confirm `moisture` changes in `/api/state`.
-6. Connect relay channel 1.
-7. Call `/api/zone/start?id=zone-1`.
-8. Confirm only relay 1 changes state.
-9. Call `/api/stop`.
-10. Confirm every relay is OFF.
+3. Run the local dashboard with `npm run serve`.
+4. Open `http://localhost:8080`.
+5. Change Fonte from `Simulatore` to `ESP32`.
+6. Enter the ESP32 URL printed in Serial Monitor.
+7. Confirm the dashboard shows connected state and zone values.
+8. Open `/api/state` directly in the browser if the dashboard cannot connect.
+9. Connect one sensor to zone 1.
+10. Confirm `rawReading` and `moisture` change in the dashboard.
+11. Connect relay channel 1.
+12. Press Bagna for zone 1.
+13. Confirm only relay 1 changes state.
+14. Press Stop.
+15. Confirm every relay is OFF.
 
 ## Calibration Procedure
 
 For each sensor:
 
-1. Read `/api/state` with the sensor dry and note the raw behavior from Serial debugging if added.
-2. Put the sensor in wet soil or water-contact test medium and note the wet raw reading.
-3. Store values:
+1. Select `ESP32` as dashboard source.
+2. Leave the sensor dry or in dry soil.
+3. Read the zone `Raw` value.
+4. Copy that value into `Dry`.
+5. Put the sensor in wet soil or the chosen wet test medium.
+6. Read the zone `Raw` value again.
+7. Copy that value into `Wet`.
+8. Press `Calibra`.
+
+The same calibration can be stored manually with:
 
 ```text
 /api/zone/calibration?id=zone-1&dry=3200&wet=1200
 ```
 
 The default firmware values are only starting assumptions.
+The firmware maps `dry` to `0%` and `wet` to `100%`.
 
 ## Next Firmware Improvements
 
-- Add raw sensor values to `/api/state` during calibration.
 - Add stronger JSON parsing if commands become more complex.

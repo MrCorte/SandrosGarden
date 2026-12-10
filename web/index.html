@@ -64,7 +64,22 @@
             <dt>Target</dt>
             <dd class="target-threshold"></dd>
           </div>
+          <div>
+            <dt>Raw</dt>
+            <dd class="raw-reading"></dd>
+          </div>
         </dl>
+        <form class="calibration-form">
+          <label>
+            <span>Dry</span>
+            <input class="dry-reading" type="number" min="0" max="4095" step="1">
+          </label>
+          <label>
+            <span>Wet</span>
+            <input class="wet-reading" type="number" min="0" max="4095" step="1">
+          </label>
+          <button class="calibrate-button" type="submit">Calibra</button>
+        </form>
         <button class="water-button" type="button">Bagna</button>
       </article>
     </template>

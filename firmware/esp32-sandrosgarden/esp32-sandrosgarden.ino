@@ -40,6 +40,7 @@ struct Zone {
   bool autoEnabled;
   bool active;
   int moisture;
+  int rawReading;
   int dryReading;
   int wetReading;
   unsigned long wateringStartedAt;
@@ -78,9 +79,9 @@ const CropProfile CROPS[] = {
 const uint8_t CROP_COUNT = sizeof(CROPS) / sizeof(CropProfile);
 
 Zone zones[ZONE_COUNT] = {
-  {"zone-1", "Zona 1", 4, 12, &CROPS[0], true, false, 0, 3200, 1200, 0, 0, 0},
-  {"zone-2", "Zona 2", 5, 13, &CROPS[1], true, false, 0, 3200, 1200, 0, 0, 0},
-  {"zone-3", "Zona 3", 6, 14, &CROPS[8], true, false, 0, 3200, 1200, 0, 0, 0}
+  {"zone-1", "Zona 1", 4, 12, &CROPS[0], true, false, 0, 0, 3200, 1200, 0, 0, 0},
+  {"zone-2", "Zona 2", 5, 13, &CROPS[1], true, false, 0, 0, 3200, 1200, 0, 0, 0},
+  {"zone-3", "Zona 3", 6, 14, &CROPS[8], true, false, 0, 0, 3200, 1200, 0, 0, 0}
 };
 
 WebServer server(80);
@@ -301,8 +302,8 @@ void handleCalibration() {
 
 void readAllSensors() {
   for (uint8_t i = 0; i < ZONE_COUNT; i++) {
-    int raw = analogRead(zones[i].sensorPin);
-    zones[i].moisture = moisturePercent(raw, zones[i].dryReading, zones[i].wetReading);
+    zones[i].rawReading = analogRead(zones[i].sensorPin);
+    zones[i].moisture = moisturePercent(zones[i].rawReading, zones[i].dryReading, zones[i].wetReading);
   }
 }
 
@@ -430,6 +431,12 @@ String buildStateJson() {
     json += zone.active ? "on" : "off";
     json += "\",\"moisture\":";
     json += zone.moisture;
+    json += ",\"rawReading\":";
+    json += zone.rawReading;
+    json += ",\"dryReading\":";
+    json += zone.dryReading;
+    json += ",\"wetReading\":";
+    json += zone.wetReading;
     json += ",\"cropId\":\"";
     json += zone.crop->id;
     json += "\",\"minMoisture\":";

@@ -12,13 +12,19 @@ test("fetches hardware state from the ESP32 API", async () => {
   const client = createEsp32ApiClient("http://192.168.1.50", {
     fetch: async (url, options) => {
       calls.push({ url, options });
-      return jsonResponse({ autoEnabled: true, zones: [] });
+      return jsonResponse({
+        autoEnabled: true,
+        zones: [{ id: "zone-1", moisture: 42, rawReading: 2100 }]
+      });
     }
   });
 
   const state = await client.getState();
 
-  assert.deepEqual(state, { autoEnabled: true, zones: [] });
+  assert.deepEqual(state, {
+    autoEnabled: true,
+    zones: [{ id: "zone-1", moisture: 42, rawReading: 2100 }]
+  });
   assert.equal(calls[0].url, "http://192.168.1.50/api/state");
   assert.equal(calls[0].options.method, "GET");
 });
@@ -54,6 +60,24 @@ test("sends zone and crop commands to hardware", async () => {
   assert.equal(calls[0].url, "http://192.168.1.50/api/zone/start?id=zone-2");
   assert.equal(calls[1].url, "http://192.168.1.50/api/zone/crop?id=zone-1&crop=tomato");
   assert.equal(calls[2].url, "http://192.168.1.50/api/auto?enabled=1");
+});
+
+test("sends calibration values to hardware", async () => {
+  const calls = [];
+  const client = createEsp32ApiClient("http://192.168.1.50", {
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return jsonResponse({ ok: true });
+    }
+  });
+
+  await client.calibrateZone("zone-1", { dry: 3200, wet: 1200 });
+
+  assert.equal(
+    calls[0].url,
+    "http://192.168.1.50/api/zone/calibration?id=zone-1&dry=3200&wet=1200"
+  );
+  assert.equal(calls[0].options.method, "POST");
 });
 
 test("throws useful errors for failed hardware requests", async () => {
