@@ -3,6 +3,7 @@
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_task_wdt.h>
 
 #include "web_assets.h"
 
@@ -41,15 +42,29 @@ struct Zone {
   bool active;
   int moisture;
   int rawReading;
+  bool sensorFault;
   int dryReading;
   int wetReading;
   unsigned long wateringStartedAt;
-  unsigned long wateringEndsAt;
+  unsigned long wateringDurationMs;
   unsigned long lastWateredAt;
 };
 
 const bool RELAY_ACTIVE_LOW = true;
 const uint8_t ZONE_COUNT = 3;
+
+// Sensore guasto: una lettura grezza troppo fuori dall'intervallo calibrato
+// (secco/bagnato) vuol dire sensore staccato, in corto o rotto. La zona viene
+// esclusa dall'automatico invece di essere letta come "0% = secco".
+const int SENSOR_FAULT_MARGIN = 300;
+const int ADC_MAX = 4095;
+const int MIN_CALIBRATION_SPAN = 200;
+// Letture mediate e periodiche: un singolo picco di rumore non deve fermare
+// o far partire un'annaffiatura.
+const uint8_t SENSOR_SAMPLES = 16;
+const unsigned long SENSOR_INTERVAL_MS = 5000UL;
+// Se loop() si blocca, la scheda si riavvia e setup() chiude tutte le valvole.
+const uint32_t WATCHDOG_TIMEOUT_MS = 15000UL;
 
 const CropProfile CROPS[] = {
   {"tomato", "Pomodoro", 35, 55, 600, 21600},
@@ -79,9 +94,11 @@ const CropProfile CROPS[] = {
 const uint8_t CROP_COUNT = sizeof(CROPS) / sizeof(CropProfile);
 
 Zone zones[ZONE_COUNT] = {
-  {"zone-1", "Zona 1", 4, 12, &CROPS[0], true, false, 0, 0, 3200, 1200, 0, 0, 0},
-  {"zone-2", "Zona 2", 5, 13, &CROPS[1], true, false, 0, 0, 3200, 1200, 0, 0, 0},
-  {"zone-3", "Zona 3", 6, 14, &CROPS[8], true, false, 0, 0, 3200, 1200, 0, 0, 0}
+  {"zone-1", "Zona 1", 4, 12, &CROPS[0], true, false, 0, 0, false, 3200, 1200, 0, 0, 0},
+  {"zone-2", "Zona 2", 5, 13, &CROPS[1], true, false, 0, 0, false, 3200, 1200, 0, 0, 0},
+  // Zona 3 predisposta: senza sensore collegato il pin ADC "flotta" e da'
+  // letture casuali, quindi resta fuori dall'automatico finche' non si cabla.
+  {"zone-3", "Zona 3", 6, 14, &CROPS[8], false, false, 0, 0, false, 3200, 1200, 0, 0, 0}
 };
 
 WebServer server(80);
@@ -90,6 +107,8 @@ Preferences preferences;
 bool autoEnabled = false;
 bool fallbackApActive = false;
 unsigned long lastWifiRetryAt = 0;
+bool sensorsReady = false;
+unsigned long lastSensorReadAt = 0;
 
 void setup() {
   Serial.begin(115200);
@@ -100,6 +119,8 @@ void setup() {
   connectWifi();
   configureRoutes();
   server.begin();
+  readAllSensors();
+  configureWatchdog();
 }
 
 void loop() {
@@ -108,8 +129,30 @@ void loop() {
   }
   server.handleClient();
   maintainWifi();
-  readAllSensors();
+
+  unsigned long now = millis();
+  if (!sensorsReady || now - lastSensorReadAt >= SENSOR_INTERVAL_MS) {
+    readAllSensors();
+  }
   runAutomation();
+  esp_task_wdt_reset();
+}
+
+void configureWatchdog() {
+#if ESP_IDF_VERSION_MAJOR >= 5
+  esp_task_wdt_config_t config = {
+    .timeout_ms = WATCHDOG_TIMEOUT_MS,
+    .idle_core_mask = 0,
+    .trigger_panic = true,
+  };
+  // Il core Arduino 3.x avvia gia' il watchdog: lo riconfiguriamo.
+  if (esp_task_wdt_reconfigure(&config) != ESP_OK) {
+    esp_task_wdt_init(&config);
+  }
+#else
+  esp_task_wdt_init(WATCHDOG_TIMEOUT_MS / 1000, true);
+#endif
+  esp_task_wdt_add(NULL);
 }
 
 void configurePins() {
@@ -264,6 +307,11 @@ void handleManualWater() {
     return;
   }
 
+  if (zone->sensorFault) {
+    server.send(409, "application/json", "{\"error\":\"sensor fault\"}");
+    return;
+  }
+
   startWatering(*zone, zone->crop->maxWateringSeconds);
   handleState();
 }
@@ -289,22 +337,47 @@ void handleCalibration() {
     return;
   }
 
-  if (server.hasArg("dry")) {
-    zone->dryReading = server.arg("dry").toInt();
-  }
-  if (server.hasArg("wet")) {
-    zone->wetReading = server.arg("wet").toInt();
+  int dry = server.hasArg("dry") ? server.arg("dry").toInt() : zone->dryReading;
+  int wet = server.hasArg("wet") ? server.arg("wet").toInt() : zone->wetReading;
+  if (!isValidCalibration(dry, wet)) {
+    server.send(400, "application/json", "{\"error\":\"invalid calibration\"}");
+    return;
   }
 
+  zone->dryReading = dry;
+  zone->wetReading = wet;
   saveSettings();
+  readAllSensors();
   handleState();
+}
+
+bool isValidCalibration(int dry, int wet) {
+  return dry >= 0 && dry <= ADC_MAX && wet >= 0 && wet <= ADC_MAX && abs(dry - wet) >= MIN_CALIBRATION_SPAN;
 }
 
 void readAllSensors() {
   for (uint8_t i = 0; i < ZONE_COUNT; i++) {
-    zones[i].rawReading = analogRead(zones[i].sensorPin);
-    zones[i].moisture = moisturePercent(zones[i].rawReading, zones[i].dryReading, zones[i].wetReading);
+    Zone &zone = zones[i];
+    zone.rawReading = readSensorAverage(zone.sensorPin);
+    zone.sensorFault = isSensorFault(zone.rawReading, zone.dryReading, zone.wetReading);
+    zone.moisture = zone.sensorFault ? 0 : moisturePercent(zone.rawReading, zone.dryReading, zone.wetReading);
   }
+  lastSensorReadAt = millis();
+  sensorsReady = true;
+}
+
+int readSensorAverage(uint8_t pin) {
+  long sum = 0;
+  for (uint8_t s = 0; s < SENSOR_SAMPLES; s++) {
+    sum += analogRead(pin);
+  }
+  return (int)(sum / SENSOR_SAMPLES);
+}
+
+bool isSensorFault(int raw, int dryReading, int wetReading) {
+  int low = min(dryReading, wetReading) - SENSOR_FAULT_MARGIN;
+  int high = max(dryReading, wetReading) + SENSOR_FAULT_MARGIN;
+  return raw < low || raw > high;
 }
 
 int moisturePercent(int raw, int dryReading, int wetReading) {
@@ -321,14 +394,17 @@ void runAutomation() {
   Zone *activeZone = currentActiveZone();
 
   if (activeZone != nullptr) {
-    if (now >= activeZone->wateringEndsAt || activeZone->moisture >= activeZone->crop->targetMoisture) {
+    // La sottrazione funziona anche quando millis() riparte da zero (~49 giorni).
+    bool timeUp = now - activeZone->wateringStartedAt >= activeZone->wateringDurationMs;
+    bool targetReached = !activeZone->sensorFault && activeZone->moisture >= activeZone->crop->targetMoisture;
+    if (timeUp || targetReached || activeZone->sensorFault) {
       stopZone(*activeZone);
       activeZone->lastWateredAt = now;
     }
     return;
   }
 
-  if (!autoEnabled) {
+  if (!autoEnabled || !sensorsReady) {
     return;
   }
 
@@ -337,7 +413,7 @@ void runAutomation() {
 
   for (uint8_t i = 0; i < ZONE_COUNT; i++) {
     Zone &zone = zones[i];
-    if (!zone.autoEnabled || zone.crop == nullptr) {
+    if (!zone.autoEnabled || zone.crop == nullptr || zone.sensorFault) {
       continue;
     }
 
@@ -363,7 +439,7 @@ void startWatering(Zone &zone, uint16_t maxWateringSeconds) {
   unsigned long now = millis();
   zone.active = true;
   zone.wateringStartedAt = now;
-  zone.wateringEndsAt = now + (unsigned long)maxWateringSeconds * 1000UL;
+  zone.wateringDurationMs = (unsigned long)maxWateringSeconds * 1000UL;
   writeRelay(zone, true);
 }
 
@@ -376,7 +452,7 @@ void stopAllZones() {
 void stopZone(Zone &zone) {
   zone.active = false;
   zone.wateringStartedAt = 0;
-  zone.wateringEndsAt = 0;
+  zone.wateringDurationMs = 0;
   writeRelay(zone, false);
 }
 
@@ -437,6 +513,10 @@ String buildStateJson() {
     json += zone.dryReading;
     json += ",\"wetReading\":";
     json += zone.wetReading;
+    json += ",\"sensorFault\":";
+    json += zone.sensorFault ? "true" : "false";
+    json += ",\"autoEnabled\":";
+    json += zone.autoEnabled ? "true" : "false";
     json += ",\"cropId\":\"";
     json += zone.crop->id;
     json += "\",\"minMoisture\":";
