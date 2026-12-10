@@ -175,6 +175,11 @@ button {
   color: var(--accent-dark);
 }
 
+.status-pill.is-fault {
+  background: #fde2e1;
+  color: #9b1c1c;
+}
+
 .crop-field {
   display: grid;
   gap: 8px;

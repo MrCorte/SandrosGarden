@@ -271,6 +271,7 @@ void configureRoutes() {
   server.on("/api/auto", HTTP_ANY, handleAuto);
   server.on("/api/zone/start", HTTP_ANY, handleManualWater);
   server.on("/api/zone/crop", HTTP_ANY, handleCropAssignment);
+  server.on("/api/zone/auto", HTTP_ANY, handleZoneAuto);
   server.on("/api/zone/calibration", HTTP_ANY, handleCalibration);
 }
 
@@ -307,12 +308,29 @@ void handleManualWater() {
     return;
   }
 
+  // Lettura fresca: il sensore potrebbe essersi staccato dall'ultimo giro.
+  readAllSensors();
   if (zone->sensorFault) {
     server.send(409, "application/json", "{\"error\":\"sensor fault\"}");
     return;
   }
 
   startWatering(*zone, zone->crop->maxWateringSeconds);
+  handleState();
+}
+
+void handleZoneAuto() {
+  Zone *zone = findZone(server.arg("id"));
+  if (zone == nullptr) {
+    server.send(404, "application/json", "{\"error\":\"unknown zone\"}");
+    return;
+  }
+
+  zone->autoEnabled = server.arg("enabled") == "1" || server.arg("enabled") == "true";
+  if (!zone->autoEnabled && zone->active) {
+    stopZone(*zone);
+  }
+  saveSettings();
   handleState();
 }
 
@@ -540,8 +558,17 @@ void loadSettings() {
     if (crop != nullptr) {
       zones[i].crop = crop;
     }
-    zones[i].dryReading = preferences.getInt((prefix + "dry").c_str(), zones[i].dryReading);
-    zones[i].wetReading = preferences.getInt((prefix + "wet").c_str(), zones[i].wetReading);
+    zones[i].autoEnabled = preferences.getBool((prefix + "auto").c_str(), zones[i].autoEnabled);
+    int dry = preferences.getInt((prefix + "dry").c_str(), zones[i].dryReading);
+    int wet = preferences.getInt((prefix + "wet").c_str(), zones[i].wetReading);
+    // Valori salvati da firmware precedenti senza validazione: se non sono
+    // plausibili si tengono quelli di default.
+    if (isValidCalibration(dry, wet)) {
+      zones[i].dryReading = dry;
+      zones[i].wetReading = wet;
+    } else {
+      Serial.println("Ignoring invalid saved calibration for " + String(zones[i].id));
+    }
   }
 }
 
@@ -551,6 +578,7 @@ void saveSettings() {
   for (uint8_t i = 0; i < ZONE_COUNT; i++) {
     String prefix = String("z") + String(i);
     preferences.putString((prefix + "crop").c_str(), zones[i].crop->id);
+    preferences.putBool((prefix + "auto").c_str(), zones[i].autoEnabled);
     preferences.putInt((prefix + "dry").c_str(), zones[i].dryReading);
     preferences.putInt((prefix + "wet").c_str(), zones[i].wetReading);
   }

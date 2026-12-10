@@ -76,7 +76,9 @@ The firmware maps `dry` to `0%` and `wet` to `100%`, then clamps values outside 
 - Sensors are read every 5 s as the average of 16 samples.
 - A sensor whose averaged raw reading is more than 300 outside the calibrated dry/wet range is flagged with `sensorFault: true` (unplugged, shorted or floating pin). A faulty zone is skipped by Auto, an active zone with a faulty sensor is closed, and `/api/zone/start` answers `409 {"error":"sensor fault"}`.
 - `/api/zone/calibration` answers `400 {"error":"invalid calibration"}` when a value is outside 0-4095 or dry and wet are less than 200 apart.
-- Zone 3 is out of Auto by default (`autoEnabled: false`) until a sensor is wired.
+- Zone 3 is out of Auto by default (`autoEnabled: false`) until a sensor is wired. Enable it with `POST /api/zone/auto?id=zone-3&enabled=1` (saved across reboots; `enabled=0` excludes a zone and closes it if active).
+- Manual start takes a fresh sensor reading before checking for a fault.
+- Saved calibration values that fail validation (e.g. from older firmware) are ignored at startup and the defaults are kept.
 - Watering time is measured as elapsed time, so it keeps working when `millis()` wraps after about 49 days.
 - A task watchdog reboots the board if the main loop hangs for 15 s; startup closes every valve.
 
